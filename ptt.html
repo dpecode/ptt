@@ -119,24 +119,36 @@
                 stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
                 // 2. Create the Audio Context
+                // No explicit channel option is needed here, as the destination
+                // will handle the mono input based on the micSource settings.
                 audioContext = new (window.AudioContext || window.webkitAudioContext)();
-
-                // 3. Mic Source
+                
+                // 3. Mic Source (Mono)
                 micSource = audioContext.createMediaStreamSource(stream);
+
+                // We must explicitly set the channel interpretation on the mic source
+                // to make sure it's treated as mono throughout the graph
+                micSource.channelCount = 1;
+                micSource.channelCountMode = 'explicit';
+                micSource.channelInterpretation = 'discrete';
+
 
                 // 4. Gain Node (Volume Control)
                 gainNode = audioContext.createGain();
                 gainNode.gain.setValueAtTime(parseFloat(gainSlider.value), audioContext.currentTime);
 
-                // *** CRUCIAL: Mic Source connects directly to Gain, and Gain connects directly to Speakers (Mono Output) ***
+                // Connections:
+                // Mic (Mono) -> Gain (Mono)
                 micSource.connect(gainNode);
-                // The gainNode is now the only step before output
+
+                // NO MERGER NODE: We will connect the mono signal directly to the destination.
+                // The browser/OS is responsible for duplicating this mono signal across both speakers.
 
                 // Set initial status
                 mainStatusEl.textContent = 'PTT Ready. Adjust Gain!';
                 mainStatusEl.classList.remove('text-red-400');
                 mainStatusEl.classList.add('text-green-400');
-                subStatusEl.textContent = 'Press and hold the button to broadcast.';
+                subStatusEl.innerHTML = 'Press and hold to broadcast.<br/> 💡 **Pixel/Android users: Check Quick Settings for speaker output.**';
                 pttBtn.disabled = false;
 
                 // iOS/Android Audio Context Resume fix
@@ -175,7 +187,7 @@
                 audioContext.resume();
             }
 
-            // Connect Gain Node directly to the destination (Speakers)
+            // Connect the mono signal directly to the destination
             gainNode.connect(audioContext.destination);
             isStreaming = true;
             pttBtn.classList.add('active');
@@ -201,13 +213,13 @@
             event.preventDefault(); 
             if (!isStreaming || !micSource) return;
 
-            // Disconnect the gain node from the speakers to stop output
+            // Disconnect the mono signal from the speakers to stop output
             gainNode.disconnect(audioContext.destination);
             isStreaming = false;
             pttBtn.classList.remove('active');
             
             mainStatusEl.textContent = 'Broadcast Stopped.';
-            subStatusEl.textContent = 'Press and hold the button to restart broadcast.';
+            subStatusEl.innerHTML = 'Press and hold to restart broadcast.<br/> 💡 **Pixel/Android users: Check Quick Settings for speaker output.**';
         }
         
         // --- Gain Slider Control ---

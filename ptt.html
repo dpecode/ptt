@@ -100,6 +100,7 @@
         let stream = null;
         let isStreaming = false;
         let authAttempted = false;
+        let finalMerger = null; // New node for forced stereo
 
         // UI elements
         const pttBtn = document.getElementById('ptt-btn');
@@ -119,15 +120,12 @@
                 stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
                 // 2. Create the Audio Context
-                // No explicit channel option is needed here, as the destination
-                // will handle the mono input based on the micSource settings.
                 audioContext = new (window.AudioContext || window.webkitAudioContext)();
                 
                 // 3. Mic Source (Mono)
                 micSource = audioContext.createMediaStreamSource(stream);
 
-                // We must explicitly set the channel interpretation on the mic source
-                // to make sure it's treated as mono throughout the graph
+                // Ensure the input is treated as mono
                 micSource.channelCount = 1;
                 micSource.channelCountMode = 'explicit';
                 micSource.channelInterpretation = 'discrete';
@@ -141,8 +139,21 @@
                 // Mic (Mono) -> Gain (Mono)
                 micSource.connect(gainNode);
 
-                // NO MERGER NODE: We will connect the mono signal directly to the destination.
-                // The browser/OS is responsible for duplicating this mono signal across both speakers.
+                // --- EXPERIMENTAL STEREO FORCE ROUTE ---
+                // The goal is to force the browser to send a 2-channel stream 
+                // to the OS, where both channels contain the mono audio.
+                
+                finalMerger = audioContext.createChannelMerger(2);
+                
+                // Connect the mono signal (gainNode) to BOTH inputs of the merger
+                // This explicitly sends the same signal to both L and R channels of the stream.
+                gainNode.connect(finalMerger, 0, 0); // Connects to left channel
+                gainNode.connect(finalMerger, 0, 1); // Connects to right channel
+                
+                // Ensure the output destination has 2 channels to handle the stereo input
+                audioContext.destination.channelCount = 2;
+                audioContext.destination.channelCountMode = 'explicit';
+                // ----------------------------------------
 
                 // Set initial status
                 mainStatusEl.textContent = 'PTT Ready. Adjust Gain!';
@@ -180,15 +191,15 @@
 
         function startStreaming(event) {
             event.preventDefault(); 
-            if (isStreaming || !micSource || !audioContext) return;
+            if (isStreaming || !finalMerger || !audioContext) return;
             
             // Resume context if suspended (essential for mobile)
             if (audioContext.state === 'suspended') {
                 audioContext.resume();
             }
 
-            // Connect the mono signal directly to the destination
-            gainNode.connect(audioContext.destination);
+            // Connect the forced stereo stream to the destination
+            finalMerger.connect(audioContext.destination);
             isStreaming = true;
             pttBtn.classList.add('active');
             
@@ -211,10 +222,10 @@
 
         function stopStreaming(event) {
             event.preventDefault(); 
-            if (!isStreaming || !micSource) return;
+            if (!isStreaming || !finalMerger) return;
 
-            // Disconnect the mono signal from the speakers to stop output
-            gainNode.disconnect(audioContext.destination);
+            // Disconnect the forced stereo stream from the speakers to stop output
+            finalMerger.disconnect(audioContext.destination);
             isStreaming = false;
             pttBtn.classList.remove('active');
             

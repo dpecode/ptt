@@ -3,33 +3,32 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Stereo PTT Amplifier</title>
+    <title>Mono PTT Live Broadcast</title>
     <!-- Load Tailwind CSS for styling -->
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
-        body { 
-            font-family: 'Inter', sans-serif; 
-            overscroll-behavior: none; 
+        body {
+            font-family: 'Inter', sans-serif;
+            overscroll-behavior: none;
             touch-action: manipulation;
         }
         .ptt-button {
-            transition: transform 0.1s ease, background-color 0.2s ease;
-            box-shadow: 0 5px 10px rgba(0, 0, 0, 0.4);
-            height: 120px;
+            transition: transform 0.1s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.4);
+            height: 200px;
         }
-        /* Ensure the iPhone button presses have a strong visual feedback */
-        .ptt-left.active {
-            transform: scale(0.95);
-            background-color: #3B82F6; /* Blue for Left */
-            box-shadow: 0 0 30px rgba(59, 130, 246, 0.8);
+        .ptt-button:active, .ptt-button.active {
+            transform: scale(0.97);
+            background-color: #10B981; /* Green active state */
+            box-shadow: 0 0 40px rgba(16, 185, 129, 0.8);
         }
-        .ptt-right.active {
-            transform: scale(0.95);
-            background-color: #EF4444; /* Red for Right */
-            box-shadow: 0 0 30px rgba(239, 68, 68, 0.8);
+        .ptt-button:disabled {
+            background-color: #4B5563;
+            box-shadow: none;
+            cursor: not-allowed;
         }
-        /* Style for the slider on mobile */
+        /* Style for the slider */
         input[type="range"] {
             height: 30px;
             -webkit-appearance: none;
@@ -40,80 +39,70 @@
             width: 100%;
             height: 8px;
             cursor: pointer;
-            background: #2D3748;
+            background: #4B5563;
             border-radius: 4px;
         }
         input[type="range"]::-webkit-slider-thumb {
-            height: 20px;
-            width: 20px;
+            height: 24px;
+            width: 24px;
             border-radius: 50%;
-            background: #48BB78;
+            background: #10B981;
             cursor: pointer;
             -webkit-appearance: none;
-            margin-top: -6px;
+            margin-top: -8px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
         }
     </style>
 </head>
 <body class="bg-gray-900 text-white min-h-screen p-4 flex flex-col items-center justify-center">
 
-    <div id="main-container" class="w-full max-w-lg bg-gray-800 p-6 rounded-2xl shadow-2xl text-center space-y-8">
-        <h1 class="text-3xl font-extrabold text-green-400">STEREO VOICE PA SYSTEM</h1>
+    <div id="main-container" class="w-full max-w-md bg-gray-800 p-6 rounded-2xl shadow-2xl text-center space-y-8">
+        <h1 class="text-3xl font-extrabold text-green-400">DUAL SPEAKER MONO BROADCAST</h1>
         <p class="text-sm text-gray-400">
-            **Mode:** iOS Browser (Safari/Chrome) - Real-time Mic Stream to L or R Channel.
-            <br>
-            **Zero-Install** web app.
+            Microphone signal sent to both speakers simultaneously.
         </p>
-        
-        <div id="feedback-warning" class="bg-yellow-900/50 p-3 rounded-lg border border-yellow-500">
-            <p class="text-lg font-bold text-yellow-400">⚠️ FEEDBACK CAUTION ⚠️</p>
-            <p class="text-sm text-yellow-200 mt-1">
-                High gain can cause screeching. Adjust gain slowly!
+
+        <div id="feedback-warning" class="bg-red-900/50 p-3 rounded-lg border border-red-500">
+            <p class="text-lg font-bold text-red-400">🛑 ACOUSTIC FEEDBACK WARNING 🛑</p>
+            <p class="text-sm text-red-200 mt-1">
+                Keep the phone away from the speakers and start with the gain set to 0.0.
             </p>
         </div>
 
         <!-- Volume Control -->
-        <div class="space-y-3 p-4 bg-gray-700 rounded-xl">
-            <label for="gain-slider" class="block text-lg font-semibold text-green-400">
-                Mic Output Volume (Master Gain): <span id="gain-value">0.0</span>
+        <div class="space-y-4 p-5 bg-gray-700 rounded-xl">
+            <label for="gain-slider" class="block text-xl font-semibold text-green-400">
+                Master Output Gain: <span id="gain-value">0.0</span>
             </label>
-            <input type="range" id="gain-slider" min="0" max="2" value="0.0" step="0.01" class="w-full">
+            <!-- Max gain set to 3.0 for extra loudness if needed -->
+            <input type="range" id="gain-slider" min="0" max="3.0" value="0.0" step="0.01" class="w-full">
         </div>
 
         <div id="status-box" class="p-4 rounded-xl space-y-2">
             <p id="main-status" class="text-xl font-bold text-red-400">Awaiting Microphone Permission...</p>
-            <p id="sub-status" class="text-sm text-gray-300">Tap anywhere to start audio, then connect to BT speakers.</p>
+            <p id="sub-status" class="text-sm text-gray-300">Tap to authorize audio, then hold the button to speak.</p>
         </div>
 
-        <!-- PTT Buttons (Left and Right) -->
-        <div class="flex space-x-4">
-            <!-- Left Channel Button -->
-            <button id="ptt-left-btn" data-channel="-1" class="ptt-button ptt-left flex-1 bg-blue-600 text-white rounded-xl flex flex-col items-center justify-center shadow-xl disabled:bg-gray-700" disabled>
-                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"></path></svg>
-                <p class="text-xl font-black mt-1">LEFT</p>
-                <p class="text-xs">Hold to Speak</p>
-            </button>
-            
-            <!-- Right Channel Button -->
-            <button id="ptt-right-btn" data-channel="1" class="ptt-button ptt-right flex-1 bg-red-600 text-white rounded-xl flex flex-col items-center justify-center shadow-xl disabled:bg-gray-700" disabled>
-                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M6 5l7 7-7 7"></path></svg>
-                <p class="text-xl font-black mt-1">RIGHT</p>
-                <p class="text-xs">Hold to Speak</p>
-            </button>
-        </div>
+        <!-- PTT Button -->
+        <button id="ptt-btn" class="ptt-button w-full bg-green-600 text-white rounded-2xl flex flex-col items-center justify-center shadow-xl" disabled>
+            <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7v0a7 7 0 01-7-7v0M12 18V21M17 11a5 5 0 00-5-5V4a7 7 0 017 7zM7 11a5 5 0 015-5V4a7 7 0 00-7 7z"></path></svg>
+            <p class="text-2xl font-black mt-2">PUSH TO TALK</p>
+            <p class="text-sm mt-1">Hold to Broadcast</p>
+        </button>
+        
+        <p class="text-xs text-gray-500 mt-4">Running on Web Audio API (iOS/Android Compatible)</p>
     </div>
 
     <script>
         let audioContext = null;
         let micSource = null;
         let gainNode = null;
-        let pannerNode = null; 
-        let stream = null; 
+        let stream = null;
         let isStreaming = false;
-        let authAttempted = false; // Flag to ensure initialization only runs once
+        let authAttempted = false;
 
         // UI elements
-        const pttLeftBtn = document.getElementById('ptt-left-btn');
-        const pttRightBtn = document.getElementById('ptt-right-btn');
+        const pttBtn = document.getElementById('ptt-btn');
         const mainStatusEl = document.getElementById('main-status');
         const subStatusEl = document.getElementById('sub-status');
         const gainSlider = document.getElementById('gain-slider');
@@ -126,35 +115,31 @@
             authAttempted = true;
 
             try {
-                // 1. Get mic access (Triggers the iOS permission pop-up)
+                // 1. Get mic access
                 stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                
+
                 // 2. Create the Audio Context
                 audioContext = new (window.AudioContext || window.webkitAudioContext)();
-                
+
                 // 3. Mic Source
                 micSource = audioContext.createMediaStreamSource(stream);
-                
+
                 // 4. Gain Node (Volume Control)
                 gainNode = audioContext.createGain();
                 gainNode.gain.setValueAtTime(parseFloat(gainSlider.value), audioContext.currentTime);
 
-                // 5. Stereo Panner Node (L/R Control)
-                pannerNode = audioContext.createStereoPanner();
-                
-                // Connection graph: Mic -> Gain -> Panner
+                // *** CRUCIAL: Mic Source connects directly to Gain, and Gain connects directly to Speakers (Mono Output) ***
                 micSource.connect(gainNode);
-                gainNode.connect(pannerNode);
+                // The gainNode is now the only step before output
 
                 // Set initial status
                 mainStatusEl.textContent = 'PTT Ready. Adjust Gain!';
                 mainStatusEl.classList.remove('text-red-400');
                 mainStatusEl.classList.add('text-green-400');
-                subStatusEl.textContent = 'Select Left or Right button to broadcast.';
-                pttLeftBtn.disabled = false;
-                pttRightBtn.disabled = false;
+                subStatusEl.textContent = 'Press and hold the button to broadcast.';
+                pttBtn.disabled = false;
 
-                // iOS Audio Context Resume fix
+                // iOS/Android Audio Context Resume fix
                 if (audioContext.state === 'suspended') {
                     // Try to resume the context on the first user interaction
                     document.body.addEventListener('touchstart', resumeContext, { once: true });
@@ -166,8 +151,7 @@
                 mainStatusEl.classList.remove('text-green-400');
                 mainStatusEl.classList.add('text-red-400');
                 subStatusEl.textContent = 'You MUST grant mic permission when prompted by the browser.';
-                pttLeftBtn.disabled = true;
-                pttRightBtn.disabled = true;
+                pttBtn.disabled = true;
                 console.error('Microphone initialization error:', error);
             }
         }
@@ -182,46 +166,33 @@
 
         // --- PTT Button Actions ---
 
-        function startStreaming(event, channel) {
+        function startStreaming(event) {
             event.preventDefault(); 
-            // Check if touch event originated from button to prevent body clicks from activating stream
-            if (!event.currentTarget.classList.contains('ptt-button')) return; 
-
             if (isStreaming || !micSource || !audioContext) return;
             
-            // Resume context if suspended (essential for iOS)
+            // Resume context if suspended (essential for mobile)
             if (audioContext.state === 'suspended') {
                 audioContext.resume();
             }
 
-            // Standard Panning and UI update logic
-            const panValue = parseFloat(event.currentTarget.dataset.channel);
-            pannerNode.pan.setValueAtTime(panValue, audioContext.currentTime);
-            pannerNode.connect(audioContext.destination);
+            // Connect Gain Node directly to the destination (Speakers)
+            gainNode.connect(audioContext.destination);
             isStreaming = true;
+            pttBtn.classList.add('active');
             
-            if (panValue < 0) {
-                pttLeftBtn.classList.add('active');
-                pttRightBtn.disabled = true;
-                mainStatusEl.textContent = '🎙️ Streaming LIVE to LEFT Channel...';
-            } else {
-                pttRightBtn.classList.add('active');
-                pttLeftBtn.disabled = true;
-                mainStatusEl.textContent = '🎙️ Streaming LIVE to RIGHT Channel...';
-            }
-            
+            mainStatusEl.textContent = '🎙️ BROADCASTING LIVE...';
+
             // Sub-status guidance
             const currentGain = parseFloat(gainSlider.value);
             if (currentGain === 0) {
                 subStatusEl.textContent = 'Gain is 0. Increase it slowly to be heard.';
                 subStatusEl.classList.add('text-yellow-400');
-                subStatusEl.classList.remove('text-red-400');
-            } else if (currentGain > 1.0) {
-                subStatusEl.textContent = 'High gain! Listen carefully for feedback (screeching).';
+            } else if (currentGain > 1.5) {
+                subStatusEl.textContent = 'WARNING: High gain. Watch for feedback!';
                 subStatusEl.classList.add('text-red-400');
                 subStatusEl.classList.remove('text-yellow-400');
             } else {
-                subStatusEl.textContent = 'Broadcasting. Adjust gain for clarity.';
+                subStatusEl.textContent = 'Speaking. Ensure both speakers are playing.';
                 subStatusEl.classList.remove('text-red-400', 'text-yellow-400');
             }
         }
@@ -230,16 +201,13 @@
             event.preventDefault(); 
             if (!isStreaming || !micSource) return;
 
-            pannerNode.disconnect(audioContext.destination);
+            // Disconnect the gain node from the speakers to stop output
+            gainNode.disconnect(audioContext.destination);
             isStreaming = false;
-
-            pttLeftBtn.classList.remove('active');
-            pttRightBtn.classList.remove('active');
-            pttLeftBtn.disabled = false;
-            pttRightBtn.disabled = false;
+            pttBtn.classList.remove('active');
             
-            mainStatusEl.textContent = 'Stream Stopped.';
-            subStatusEl.textContent = 'Select Left or Right button to restart broadcast.';
+            mainStatusEl.textContent = 'Broadcast Stopped.';
+            subStatusEl.textContent = 'Press and hold the button to restart broadcast.';
         }
         
         // --- Gain Slider Control ---
@@ -252,7 +220,7 @@
                 gainNode.gain.setValueAtTime(newGain, audioContext.currentTime);
             }
             
-            if (newGain > 0.8) {
+            if (newGain > 1.5) {
                 gainValueEl.classList.add('text-red-500');
             } else {
                 gainValueEl.classList.remove('text-red-500');
@@ -262,26 +230,19 @@
         // --- Setup ---
         
         function setupListeners() {
-            // PTT Left Handlers (Using touch events for primary mobile interaction)
-            pttLeftBtn.addEventListener('touchstart', (e) => startStreaming(e, 'left'));
-            pttLeftBtn.addEventListener('touchend', stopStreaming);
-            // Include mouse handlers for desktop compatibility if user opens it there
-            pttLeftBtn.addEventListener('mousedown', (e) => startStreaming(e, 'left')); 
-            pttLeftBtn.addEventListener('mouseup', stopStreaming); 
-
-            // PTT Right Handlers
-            pttRightBtn.addEventListener('touchstart', (e) => startStreaming(e, 'right'));
-            pttRightBtn.addEventListener('touchend', stopStreaming);
-            pttRightBtn.addEventListener('mousedown', (e) => startStreaming(e, 'right')); 
-            pttRightBtn.addEventListener('mouseup', stopStreaming); 
+            // PTT Handlers (Using touch and mouse events)
+            pttBtn.addEventListener('touchstart', startStreaming);
+            pttBtn.addEventListener('touchend', stopStreaming);
+            pttBtn.addEventListener('mousedown', startStreaming); 
+            pttBtn.addEventListener('mouseup', stopStreaming); 
             
             // Gain Slider
             gainSlider.addEventListener('input', handleGainChange);
 
             // Prevent context menu on long press on mobile
-            pttLeftBtn.addEventListener('contextmenu', (e) => e.preventDefault());
-            pttRightBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+            pttBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 
+            // Start the mic initialization process
             initializeMicrophone();
         }
 
